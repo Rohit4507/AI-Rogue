@@ -595,11 +595,12 @@ def build():
         "cosmetic.", BODY)]
     S += [P(
         "<b>The numbers are still properties of the generator.</b> Every trace here is synthetic. "
-        "We make no claim that 0.73 macro-F1 at L4 transfers to real deployments; we claim "
-        "that the <i>pattern</i> \u2014 timing collapses, causality does not, semantics is strong "
-        "and cleanable \u2014 is a mechanism worth testing against real telemetry, and we "
-        "release the harness so someone can. The simulator's parameters were chosen to "
-        "span a plausible range, not calibrated to measured traffic.", BODY)]
+        f"We make no claim that {f1('L4_discipline'):.2f} macro-F1 at L4 transfers to real "
+        f"deployments; we claim that the <i>pattern</i> \u2014 timing collapses under evasion, "
+        f"provenance survives, causality sits between them \u2014 is a mechanism worth testing "
+        f"against real telemetry, and we release the harness so someone can. The simulator's "
+        f"parameters were chosen to span a plausible range, not calibrated to measured "
+        f"traffic.", BODY)]
     S += [P(
         "<b>Single generator, single author, one weekend.</b> Three workloads and one "
         "generative grammar per actor type. Real actors vary more, and real platforms do "
@@ -643,11 +644,15 @@ def build():
         "SWE-chat's 18,000 coding sessions marking human-written versus agent-written code, "
         "AgentLogs' 636K Copilot sessions with PR timelines, and Trace Commons' raw "
         "human-directed sessions \u2014 each contain an inbound-message structure and a "
-        "human/agent split, which is exactly the test our H2 predicts. We would expect "
-        "timing to win on the agent-versus-human boundary and to lose on the "
-        "supervision-intensity boundary, and that prediction is now falsifiable on public "
-        "data. Second, the fabricated-relay attack in 6.2 deserves its own simulation arm: "
-        "it is the highest-severity hole and the cheapest to build.", BODY)]
+        "human/agent split, which is exactly the boundary our results speak to. Our "
+        "prediction, now falsifiable on public data: provenance features carry the "
+        "supervision-intensity boundary while timing wins only on the easier "
+        "agent-versus-human boundary, and a detector trained on the latter will "
+        "overstate its skill on the former. Second, the fabricated-relay attack in 6.2 "
+        "deserves its own simulation arm \u2014 it is the highest-severity hole and the "
+        "cheapest to build. Third, our own leave-one-family-out result says the shipped "
+        "feature set is over-complete; a provenance-first detector is the obvious "
+        "next artifact.", BODY)]
 
     S += [P("<b>Reproduction.</b> <font face='Courier' size='7'>pip install -r requirements.txt "
             "&amp;&amp; python -m experiments.run_all --reps 12 &amp;&amp; "

@@ -26,17 +26,23 @@ import numpy as np
 class Standardizer:
     mu: np.ndarray | None = None
     sd: np.ndarray | None = None
+    variable: np.ndarray | None = None
 
     def fit(self, X: np.ndarray) -> "Standardizer":
         self.mu = X.mean(0)
         sd = X.std(0)
-        self.sd = np.where(sd < 1e-9, 1.0, sd)
+        # A column that never varies carries no information.  Zeroing it (rather
+        # than dividing by 1) keeps a degenerate feature from acting like a
+        # constant offset that the optimiser can exploit.
+        self.variable = sd > 1e-9
+        self.sd = np.where(self.variable, sd, 1.0)
         return self
 
     def transform(self, X: np.ndarray) -> np.ndarray:
         assert self.mu is not None and self.sd is not None
         Z = (X - self.mu) / self.sd
-        return np.clip(Z, -8.0, 8.0)
+        Z = np.where(self.variable, Z, 0.0)
+        return np.clip(Z, -6.0, 6.0)
 
 
 # ---------------------------------------------------------------------------
@@ -92,9 +98,9 @@ class MajorityBaseline:
 @dataclass
 class SoftmaxRegression:
     classes: np.ndarray
-    n_iter: int = 900
-    lr: float = 0.35
-    l2: float = 3e-3
+    n_iter: int = 1500
+    lr: float = 0.05
+    l2: float = 2e-3
     standardize: bool = True
     name: str = "softmax"
     W: np.ndarray | None = field(default=None, repr=False)
@@ -188,7 +194,7 @@ class BoostedStumps:
                 nl = left.sum(0)
                 gr, nr = g.sum() - gl, n - nl
                 gain = gl ** 2 / np.maximum(nl, 1) + gr ** 2 / np.maximum(nr, 1)
-                fi, qi = np.unravel_index(np.argmax(gain), gain.shape)
+                qi, fi = np.unravel_index(np.argmax(gain), gain.shape)  # (threshold, feature)
                 t = thr[qi, fi]
                 go_left = Z[:, fi] <= t
                 leaf_l = gl[qi, fi] / max(nl[qi, fi], 1)

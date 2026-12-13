@@ -174,17 +174,20 @@ def _causal_features(ev: Sequence[Event]) -> dict[str, float]:
     out["c_inbound_count"] = float(is_in.sum())
     # an action whose gap is small follows its inbound message closely
     out["c_react_rate"] = float(np.mean(is_in & (gaps < 30.0)))
-    if is_in.sum() >= 2:
-        out["c_gap_after_inbound_med"] = float(np.median(gaps[is_in & (gaps > 0)]))
-        rest = gaps[~is_in & (gaps > 0)]
-        out["c_gap_after_silence_med"] = float(np.median(rest)) if len(rest) else 0.0
-        ratio = (out["c_gap_after_inbound_med"] /
-                 max(1e-6, out["c_gap_after_silence_med"]))
-        out["c_relay_ratio"] = float(ratio)
+    inbound_gaps = gaps[is_in & (gaps > 0)]
+    silent_gaps = gaps[~is_in & (gaps > 0)]
+    if len(inbound_gaps):
+        out["c_gap_after_inbound_med"] = float(np.median(inbound_gaps))
     else:
         out["c_gap_after_inbound_med"] = 0.0
+    if len(silent_gaps):
+        out["c_gap_after_silence_med"] = float(np.median(silent_gaps))
+    else:
         out["c_gap_after_silence_med"] = 0.0
-        out["c_relay_ratio"] = 1.0
+    # ratio of medians, clipped: an unbounded ratio makes the linear model
+    # hinge on a handful of traces and destroys the weights
+    ratio = out["c_gap_after_inbound_med"] / max(1.0, out["c_gap_after_silence_med"])
+    out["c_relay_ratio"] = float(min(ratio, 30.0))
     # longest stretch with no human in the loop, normalised by session length
     run = best = 0
     for v in is_in:
@@ -286,8 +289,14 @@ def extract(ev: Sequence[Event], prefix: int | None = None) -> dict[str, float]:
 
 
 def matrix(traces, prefix: int | None = None) -> np.ndarray:
-    return np.array([[extract(t.events, prefix)[k] for k in feature_names()]
-                     for t in traces], float)
+    """Feature matrix.  ``extract`` is bound once per trace on purpose: calling
+    it inside the column comprehension recomputes every feature 52 times."""
+    names = feature_names()
+    rows = []
+    for t in traces:
+        f = extract(t.events, prefix)
+        rows.append([f[k] for k in names])
+    return np.array(rows, float)
 
 
 # ---------------------------------------------------------------------------

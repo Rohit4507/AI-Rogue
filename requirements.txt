@@ -1,0 +1,11 @@
+# Core: the simulator, features and models are numpy-only.
+numpy>=1.24
+
+# Artifacts: figures, dataset export, PDF report.
+matplotlib>=3.7
+pillow>=9.0
+reportlab>=4.0
+
+# Optional, for tests / reading the PDF back.
+pytest>=7.0
+pypdf>=3.0

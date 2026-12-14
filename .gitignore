@@ -239,3 +239,4 @@ secrets/
 
 # Live-arm captures are local measurements, not part of the released dataset
 data/live_*.jsonl
+results/video_slides/

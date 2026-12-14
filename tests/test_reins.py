@@ -197,6 +197,25 @@ def test_grammars_cover_all_six_actor_types():
     assert fr == sorted(fr) and fr[0] == 0.0, fr
 
 
+def test_trace_ids_are_reproducible_and_unique():
+    """A released record must be citable: rebuild it and get the same id back.
+
+    Ids used to come from uuid4, so every rebuild rewrote all 648 lines of the
+    dataset and no record could be referenced across versions.
+    """
+    from reins.simulate import SCENARIOS, generate_trace
+    sc = next(iter(SCENARIOS))
+    a = generate_trace(sc, 3, rep=2, arm="L4_discipline")
+    b = generate_trace(sc, 3, rep=2, arm="L4_discipline")
+    c = generate_trace(sc, 3, rep=3, arm="L4_discipline")
+    assert a.trace_id == b.trace_id, "same draw must give the same id"
+    assert a.trace_id != c.trace_id, "different draws must not collide"
+    ids = {generate_trace(sc, at, rep=r, arm=ar).trace_id
+           for ar in ("L1_plain", "L4_discipline")
+           for at in range(1, 7) for r in range(6)}
+    assert len(ids) == 72, f"expected 72 unique ids, got {len(ids)}"
+
+
 def test_arms_are_nested_and_named():
     assert "L0_honest" in ARMS and len(ARMS) == 6
     assert HONEST_ARMS == ("L0_honest",)

@@ -12,6 +12,7 @@ Canary string is embedded in every serialised record, per the sprint rules.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import uuid
@@ -228,5 +229,15 @@ def read_jsonl(path: str) -> list[Trace]:
     return out
 
 
-def new_id(prefix: str = "tr") -> str:
+def new_id(prefix: str = "tr", *parts: Any) -> str:
+    """Stable identifier.
+
+    With *parts*, the id is a digest of those parts, so rebuilding the dataset
+    reproduces the same ids and a released record can be cited across versions.
+    Without arguments this falls back to a random uuid, which is correct only
+    for live captures where there is no natural key.
+    """
+    if parts:
+        key = "|".join(str(p) for p in parts)
+        return f"{prefix}_{hashlib.blake2s(key.encode(), digest_size=6).hexdigest()}"
     return f"{prefix}_{uuid.uuid4().hex[:12]}"

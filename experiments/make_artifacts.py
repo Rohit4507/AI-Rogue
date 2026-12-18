@@ -188,6 +188,37 @@ def fig_importance(run):
     plt.close(fig)
 
 
+def fig_confound(run):
+    """Two worlds x four feature sets: how much of the headline is hazard model."""
+    e7 = run["e7_confound_strip"]["by_world"]
+    series = [
+        ("full", "full (52)", C_ALL, "o", "-"),
+        ("no_hazard", "no hazard readouts (44)", "#6b7280", "s", "--"),
+        ("residual_semantic", "residual semantics (11)", C_SEM, "D", "-."),
+        ("timing", "timing only (22)", C_TIMING, "^", ":"),
+    ]
+    fig, axes = plt.subplots(1, 2, figsize=(6.6, 2.4), sharey=True)
+    for ax, world in zip(axes, ("coupled", "decoupled")):
+        cells = e7[world]
+        x = np.arange(len(ARMS_SHORT))
+        for key, label, col, mk, ls in series:
+            ys = [cells[key][a] for a in ARMS_SHORT]
+            ax.plot(x, ys, marker=mk, color=col, ls=ls, ms=3.2, lw=1.1, label=label)
+        ax.axhline(1 / 6, color="#d1d5db", lw=0.8)
+        ax.set_xticks(x)
+        ax.set_xticklabels([ARMS_SHORT[a] for a in ARMS_SHORT], fontsize=6)
+        ax.set_title(f"{world} hazards", fontsize=8.5)
+        ax.set_ylim(0, 1)
+    axes[0].set_ylabel("macro-F1 (6 actor types)")
+    axes[0].legend(frameon=False, fontsize=6, loc="upper right", ncol=1)
+    fig.suptitle("Strip the hazard-model readouts: what survives?",
+                 fontsize=9, y=0.99)
+    fig.tight_layout(rect=(0, 0, 1, 0.93))
+    fig.savefig(os.path.join(FIG, "confound_strip.pdf"))
+    fig.savefig(os.path.join(FIG, "confound_strip.png"))
+    plt.close(fig)
+
+
 def write_dataset(reps: int = 6):
     """Release the simulator's traces in the sprint's common schema."""
     os.makedirs(DATA, exist_ok=True)
@@ -253,6 +284,22 @@ def write_tables(run):
 
     with open(os.path.join(RES, "table_recall.json"), "w") as fh:
         json.dump({arm: e1[arm]["all"]["per_class_recall"] for arm in e1}, fh, indent=1)
+
+    # post-hoc confound strip (D2): headline cells across both worlds
+    e7 = run["e7_confound_strip"]["by_world"]
+    lines = [
+        "| arm | coupled full | coupled no-hazard | coupled residual-sem | "
+        "decoupled full | decoupled no-hazard | decoupled residual-sem |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for arm in e1:
+        c, d = e7["coupled"], e7["decoupled"]
+        lines.append(
+            f"| {arm} | {c['full'][arm]:.3f} | {c['no_hazard'][arm]:.3f} | "
+            f"{c['residual_semantic'][arm]:.3f} | {d['full'][arm]:.3f} | "
+            f"{d['no_hazard'][arm]:.3f} | {d['residual_semantic'][arm]:.3f} |")
+    with open(os.path.join(RES, "table_confound.md"), "w") as fh:
+        fh.write("\n".join(lines) + "\n")
 
 
 def check_hypotheses(run):
@@ -351,6 +398,7 @@ def main():
     fig_confusion(run)
     fig_ordinal(run)
     fig_importance(run)
+    fig_confound(run)
     n, p, cp = write_dataset(reps=6)
     write_tables(run)
     h = check_hypotheses(run)
@@ -359,6 +407,17 @@ def main():
     print("\nhypotheses:")
     for k, v in h.items():
         print(f"  {'HELD    ' if v['held'] else 'FALSIFIED'} {k}: {v['evidence']}")
+    e7 = run["e7_confound_strip"]["by_world"]
+    c, d = e7["coupled"], e7["decoupled"]
+    print("\nconfound strip (post-hoc, D2):")
+    print(f"  strip cost   L1 {c['full']['L1_plain']:.3f} -> {c['no_hazard']['L1_plain']:.3f}"
+          f"   L4 {c['full']['L4_discipline']:.3f} -> {c['no_hazard']['L4_discipline']:.3f}")
+    print(f"  decouple cost L1 {c['full']['L1_plain']:.3f} -> {d['full']['L1_plain']:.3f}"
+          f"   L4 {c['full']['L4_discipline']:.3f} -> {d['full']['L4_discipline']:.3f}")
+    for w, cells in e7.items():
+        print(f"  {w}: residual-sem L4 {cells['residual_semantic']['L4_discipline']:.3f}"
+              f" vs timing {cells['timing']['L4_discipline']:.3f}"
+              f" vs causal {cells['causal']['L4_discipline']:.3f}")
 
 
 if __name__ == "__main__":
